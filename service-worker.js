@@ -1,13 +1,13 @@
-const CACHE_NAME = "splitcard-cache-v1.1";
+const CACHE_NAME = "splitcard-cache-v3";
 
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon.svg"
+  "./icons/icon-192.png",
+  "./icons/icon-512.png"
 ];
 
-// Install service worker
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
@@ -16,55 +16,64 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// Activate service worker
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
-        )
-      )
+      .then((keys) => Promise.all(
+        keys
+          .filter((key) => key.startsWith("splitcard-") && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      ))
       .then(() => self.clients.claim())
   );
 });
 
-// Fetch and offline support
 self.addEventListener("fetch", (event) => {
   const request = event.request;
 
   if (request.method !== "GET") return;
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
+  const url = new URL(request.url);
 
-      return fetch(request)
+  if (url.origin !== self.location.origin) return;
+
+  // Network-first for page navigation.
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
         .then((response) => {
-          if (
-            response &&
-            response.status === 200 &&
-            response.type === "basic"
-          ) {
+          if (response && response.ok) {
             const copy = response.clone();
 
-            caches.open(CACHE_NAME)
-              .then((cache) => cache.put(request, copy));
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put("./index.html", copy);
+            });
           }
 
           return response;
         })
-        .catch(() => {
-          if (request.mode === "navigate") {
-            return caches.match("./index.html");
-          }
+        .catch(() => caches.match("./index.html"))
+    );
 
-          throw new Error(
-            "This resource is not available offline."
-          );
-        });
+    return;
+  }
+
+  // Cache-first for same-origin static files.
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      const network = fetch(request).then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(request, copy);
+          });
+        }
+
+        return response;
+      });
+
+      return cached || network;
     })
   );
 });

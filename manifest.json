@@ -1,24 +1,14 @@
 {
   "name": "SplitCard — Credit Card Split Tracker",
   "short_name": "SplitCard",
-  "description": "Track shared credit-card expenses, partial roommate payments, personal spending, and credit-card settlement status.",
+  "description": "Track credit-card and own-account spending, shared payments, and daily, monthly and yearly totals.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0b1120",
   "theme_color": "#101827",
   "icons": [
-    {
-      "src": "icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

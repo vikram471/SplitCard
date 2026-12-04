@@ -1,36 +1,35 @@
-const CACHE_NAME = "splitcard-cache-v5";
+const CACHE_NAME = "splitcard-cache-v6";
 
-const APP_SHELL = [
-  "./",
-  "./index.html"
-];
+const APP_SHELL = ["./", "./index.html"];
 
-self.addEventListener("install", event => {
+self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)),
   );
 
   self.skipWaiting();
 });
 
-self.addEventListener("activate", event => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then(names =>
-      Promise.all(
-        names
-          .filter(name =>
-            name.startsWith("splitcard-cache-") &&
-            name !== CACHE_NAME
-          )
-          .map(name => caches.delete(name))
-      )
-    )
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names
+            .filter(
+              (name) =>
+                name.startsWith("splitcard-cache-") && name !== CACHE_NAME,
+            )
+            .map((name) => caches.delete(name)),
+        ),
+      ),
   );
 
   self.clients.claim();
 });
 
-self.addEventListener("fetch", event => {
+self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
@@ -39,11 +38,11 @@ self.addEventListener("fetch", event => {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
-        .then(response => {
+        .then((response) => {
           if (response.ok) {
             const copy = response.clone();
 
-            caches.open(CACHE_NAME).then(cache => {
+            caches.open(CACHE_NAME).then((cache) => {
               cache.put("./index.html", copy);
             });
           }
@@ -51,30 +50,28 @@ self.addEventListener("fetch", event => {
           return response;
         })
         .catch(async () => {
-          return (
-            await caches.match("./index.html")
-          ) || Response.error();
-        })
+          return (await caches.match("./index.html")) || Response.error();
+        }),
     );
 
     return;
   }
 
   event.respondWith(
-    caches.match(request).then(cached => {
+    caches.match(request).then((cached) => {
       if (cached) return cached;
 
-      return fetch(request).then(response => {
+      return fetch(request).then((response) => {
         if (response.ok) {
           const copy = response.clone();
 
-          caches.open(CACHE_NAME).then(cache => {
+          caches.open(CACHE_NAME).then((cache) => {
             cache.put(request, copy);
           });
         }
 
         return response;
       });
-    })
+    }),
   );
 });

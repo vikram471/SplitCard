@@ -1,62 +1,81 @@
 
-const CACHE_NAME = "splitcard-cache-v4";
+const CACHE_NAME = "splitcard-cache-v5";
 
 const APP_SHELL = [
   "./",
-  "./index.html",
-  "./manifest.json",
-  "./icon.svg"
+  "./index.html"
 ];
 
-// Install service worker
-self.addEventListener("install", (event) => {
+self.addEventListener("install", event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL);
-    })
+    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL))
   );
 
   self.skipWaiting();
 });
 
-// Activate service worker
-self.addEventListener("activate", (event) => {
+self.addEventListener("activate", event => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames
-          .filter((name) => name.startsWith("splitcard-cache-") && name !== CACHE_NAME)
-          .map((name) => caches.delete(name))
-      );
-    })
+    caches.keys().then(names =>
+      Promise.all(
+        names
+          .filter(name =>
+            name.startsWith("splitcard-cache-") &&
+            name !== CACHE_NAME
+          )
+          .map(name => caches.delete(name))
+      )
+    )
   );
 
   self.clients.claim();
 });
 
-// Fetch files
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response.ok) {
+            const copy = response.clone();
+
+            caches.open(CACHE_NAME).then(cache => {
+              cache.put("./index.html", copy);
+            });
+          }
+
+          return response;
+        })
+        .catch(async () => {
+          return (
+            await caches.match("./index.html")
+          ) || Response.error();
+        })
+    );
+
     return;
   }
 
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200 && response.type === "basic") {
-          const responseClone = response.clone();
+    caches.match(request).then(cached => {
+      if (cached) return cached;
 
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
+      return fetch(request).then(response => {
+        if (response.ok) {
+          const copy = response.clone();
+
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put(request, copy);
           });
         }
 
         return response;
-      })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          return cachedResponse || caches.match("./index.html");
-        });
-      })
+      });
+    })
   );
 });

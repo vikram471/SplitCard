@@ -1,4 +1,3 @@
-
 const CACHE_NAME = "splitcard-cache-v5";
 
 const APP_SHELL = [
